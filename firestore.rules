@@ -3,7 +3,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
     match /matches/{id} {
       function players() { return ['중훈', '지훈', '승우', '서우']; }
-      function isAdmin() { return request.auth != null && request.auth.uid == 'PASTE_ADMIN_UID'; }
+      function isAdmin() { return request.auth != null && request.auth.uid == 'tWxRHN6i3CYifBHI74K3qIWO8Hn1'; }
 
       // 누구나 읽기
       allow read: if true;
