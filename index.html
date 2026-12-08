@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>북일 포켓볼 동아리</title>
+<meta name="description" content="북일고 포켓볼 동아리 홈페이지. 초록 당구대 펠트 위에서 드래그로 큐를 당겨 15개 공을 넣는 포켓볼 미니 게임을 할 수 있고, 멤버 간 경기 결과를 입력하면 승률 순위와 상대 전적이 저장되어 표시된다. 당구장, 8볼·9볼, 승률 기록기, 리더보드.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 방과후 당구장, 친구들끼리 쓰는 동아리 아지트
+   IDEA: 당구대 그 자체 — 펠트, 나무 레일, 점수판 칠판
+   PICTURE: 첫 화면을 꽉 채우는 실제로 칠 수 있는 포켓볼 테이블
+   COLOUR/TYPE: 펠트 그린 주조, 월넛 레일 보조, 1번공 노랑 강조 / Black Han Sans + Noto Sans KR
+   LAYOUT: 헤더 → 게임 테이블 → 승률 점수판(입력 · 순위 · 상대전적 · 최근 경기) → 멤버 → 푸터 */
+:root{color-scheme:light dark;--bg:light-dark(#f3efe6,#0d1411);--ink:light-dark(#18201c,#e9efe9);--mute:light-dark(#5d675f,#9aa79e);--felt:light-dark(#0f6b45,#0b5235);--felt2:light-dark(#0a5134,#073a26);--wood:light-dark(#5b3317,#3e220f);--gold:#f5c400;--red:#d93a2b;--card:light-dark(#fffdf8,#16201b);--line:light-dark(#ddd5c4,#26332c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Black Han Sans","Noto Sans KR",sans-serif;font-weight:400;line-height:1.1;text-wrap:balance;margin:0}
+h2{font-size:clamp(28px,4vw,40px)}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+button,select,input{font:inherit;font-size:16px}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:0;padding:0 18px;font-weight:700}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.scroll{overflow-x:auto}html{scroll-padding-top:72px;scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--felt2);color:#fff;position:sticky;top:0;z-index:5}
+.top .wrap{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:10px max(5vw,16px)}
+.logo{display:flex;align-items:center;gap:10px;font-family:"Black Han Sans",sans-serif;font-size:22px;color:#fff;text-decoration:none}
+.logo i{width:28px;height:28px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff7 0 18%,transparent 19%),radial-gradient(circle,#fff 0 34%,transparent 35%),var(--gold);display:block}
+.top nav{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
+.top nav a{color:#e5f3ea;text-decoration:none;padding:10px 12px;border-radius:8px;font-weight:500}
+.top nav a:hover{background:#ffffff1a}
+</style>
+<header class="top"><div class="wrap">
+  <a class="logo" href="#game"><i></i>북일 포켓볼</a>
+  <nav><a href="#game">미니 게임</a><a href="#record">승률 기록</a><a href="#members">멤버</a></nav>
+</div></header>
+
+<style>
+.hero{background:linear-gradient(180deg,var(--felt2),var(--felt) 70%,var(--bg) 70%);color:#fff;padding-bottom:clamp(28px,4vw,56px)}
+.hero h1{font-size:clamp(34px,5vw,52px)}
+.hero p{margin:8px 0 20px;color:#d4ecdd;max-width:62ch}
+.table{background:linear-gradient(160deg,#7a4520,var(--wood));border-radius:22px;padding:10px;box-shadow:0 24px 50px -20px #000a,inset 0 2px 0 #ffffff30}
+.table canvas{display:block;width:100%;height:auto;border-radius:14px;touch-action:none;cursor:crosshair}
+.hud{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:14px;color:var(--ink)}
+.chip{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-weight:500;white-space:nowrap}
+.chip b{font-size:18px}
+.hud .msg{flex:1 1 220px;color:var(--mute)}
+.btn{background:var(--gold);color:#1d1600}.btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+</style>
+<section class="band hero" id="game"><div class="wrap">
+  <h1>방과후, 큐 잡을 시간</h1>
+  <p>공을 끌어당겼다 놓으면 큐가 나갑니다. 당긴 길이가 곧 힘. 15개 공을 최소 타수로 모두 넣어 보세요.</p>
+  <div class="table"><canvas id="cv" width="1000" height="560" aria-label="포켓볼 미니 게임 테이블"></canvas></div>
+  <div class="hud">
+    <span class="chip">타수 <b id="shots">0</b></span>
+    <span class="chip">남은 공 <b id="left">15</b></span>
+    <span class="chip">최고 기록 <b id="best">–</b></span>
+    <span class="msg" id="msg">흰 공 근처에서 뒤로 드래그하세요.</span>
+    <button class="btn" id="reset">새 랙</button>
+  </div>
+</div></section>
+
+<style>
+.board{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px;margin-top:22px}
+@media(max-width:860px){.board{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px}
+.panel h3{font-size:22px;margin-bottom:14px}
+.sub{color:var(--mute);margin:6px 0 0}
+.form{display:grid;gap:14px}
+.vs{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:end}
+.vs span{font-family:"Black Han Sans";color:var(--mute);padding-bottom:10px}
+label{display:grid;gap:6px;font-weight:500;font-size:14px;color:var(--mute)}
+select,input[type=date]{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px;width:100%}
+.win{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.win button{background:var(--bg);color:var(--ink);border:2px solid var(--line)}
+.win button[aria-pressed=true]{background:var(--felt);color:#fff;border-color:var(--felt)}
+.err{color:var(--red);min-height:1.4em;margin:0;font-size:14px}
+.rank{display:grid;gap:12px}
+.row{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:12px;align-items:center}
+.ball{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;color:#111;position:relative;box-shadow:inset -4px -5px 8px #0005}
+.ball::before{content:"";position:absolute;inset:9px;border-radius:50%;background:#fff}
+.ball em{position:relative;font-style:normal}
+.nm{font-weight:700}.meta{color:var(--mute);font-size:14px;white-space:nowrap}
+.bar{height:10px;border-radius:6px;background:var(--line);margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--felt),#2fa36b);border-radius:6px;transition:width .5s}
+.pct{font-family:"Black Han Sans";font-size:28px;text-align:right;white-space:nowrap}
+.status{font-size:14px;color:var(--mute);margin-top:14px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
+th{color:var(--mute);font-weight:500}td.self{color:var(--line)}
+.log{list-style:none;margin:0;padding:0;display:grid}
+.log li{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--line)}
+.log .d{color:var(--mute);font-size:14px;white-space:nowrap;width:5.5em}
+.log .r{flex:1 1 160px}.log .r b{color:var(--felt)}
+.log button{min-height:36px;padding:0 12px;font-size:14px;background:transparent;color:var(--mute);border:1px solid var(--line)}
+.log button.sure{background:var(--red);color:#fff;border-color:var(--red)}
+.empty{color:var(--mute);padding:14px 0}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:24px}
+@media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="record"><div class="wrap">
+  <h2>승률 점수판</h2>
+  <p class="sub">누구나 경기 결과를 남길 수 있고, 모든 사람에게 같은 기록이 실시간으로 보입니다. 기록 삭제는 관리자만 할 수 있어요.</p>
+  <div class="board">
+    <div class="panel">
+      <h3>경기 결과 입력</h3>
+      <form class="form" id="f">
+        <div class="vs">
+          <label>선수 1<select id="p1"></select></label><span>VS</span>
+          <label>선수 2<select id="p2"></select></label>
+        </div>
+        <div><label style="margin-bottom:6px">승자</label>
+          <div class="win"><button type="button" id="w1" aria-pressed="false">선수 1</button><button type="button" id="w2" aria-pressed="false">선수 2</button></div></div>
+        <label>날짜<input type="date" id="dt"></label>
+        <p class="err" id="err"></p>
+        <button class="btn" type="submit">기록 저장</button>
+      </form>
+    </div>
+    <div class="panel">
+      <h3>승률 순위</h3>
+      <div class="rank" id="rank"></div>
+      <div class="status" id="status">기록 불러오는 중…</div>
+    </div>
+  </div>
+  <div class="grid2">
+    <div class="panel"><h3>상대 전적</h3><p class="sub" style="margin:-6px 0 10px;font-size:14px">가로줄 선수 기준 승–패</p><div class="scroll"><table id="h2h"></table></div></div>
+    <div class="panel"><h3>최근 경기</h3><ul class="log" id="log"></ul></div>
+  </div>
+</div></section>
+
+<style>
+.mem{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:18px;margin-top:22px}
+.mcard{background:var(--felt);color:#fff;border-radius:18px;padding:22px;display:flex;gap:16px;align-items:center;box-shadow:inset 0 0 0 6px var(--wood)}
+.mcard .ball{width:58px;height:58px;font-size:18px;flex:none}.mcard .ball::before{inset:15px}
+.mcard h3{font-size:26px}.mcard p{margin:2px 0 0;color:#cfe8da;font-size:14px}
+footer{background:var(--wood);color:#f1e2d2;text-align:center;padding:26px 16px;font-size:14px}
+</style>
+<section class="band" id="members"><div class="wrap">
+  <h2>멤버</h2>
+  <div class="mem" id="mem"></div>
+</div></section>
+<footer>북일고등학교 포켓볼 동아리 · 큐는 가볍게, 매너는 무겁게<br><button id="adm" style="margin-top:10px;background:transparent;color:#f1e2d2;border:1px solid #f1e2d266;min-height:36px;font-size:14px">관리자 로그인</button><div id="uid" style="margin-top:6px;opacity:.8;word-break:break-all"></div></footer>
+
+<script type="module">
+import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import{getFirestore,collection,addDoc,deleteDoc,doc,onSnapshot}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import{getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+/* ▼ Firebase 콘솔 > 프로젝트 설정 > 내 앱(웹)에서 복사해 붙여넣기 */
+const firebaseConfig={apiKey:"YOUR_API_KEY",authDomain:"YOUR_PROJECT.firebaseapp.com",projectId:"YOUR_PROJECT",appId:"YOUR_APP_ID"};
+/* ▼ 관리자(중훈) UID — 사이트에서 '관리자 로그인' 후 표시되는 값 */
+const ADMIN_UID="PASTE_ADMIN_UID";
+const app=initializeApp(firebaseConfig),fs=getFirestore(app);
+{
+/* ---------- 멤버 ---------- */
+const M=[{n:"중훈",c:"#f5c400",k:1},{n:"지훈",c:"#1f5fd1",k:2},{n:"승우",c:"#d93a2b",k:3},{n:"서우",c:"#7a3bb5",k:4}];
+const col=n=>(M.find(m=>m.n===n)||{c:"#999"}).c, num=n=>(M.find(m=>m.n===n)||{k:"?"}).k;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $=id=>document.getElementById(id);
+const ballHTML=n=>`<span class="ball" style="background:${col(n)}"><em>${num(n)}</em></span>`;
+
+/* ---------- 포켓볼 게임 ---------- */
+const cv=$("cv"),g=cv.getContext("2d"),W=1000,H=560,RL=40,R=12,PR=25,FR=0.9925;
+const X0=RL,X1=W-RL,Y0=RL,Y1=H-RL;
+const P=[[X0+4,Y0+4],[W/2,Y0-4],[X1-4,Y0+4],[X0+4,Y1-4],[W/2,Y1+4],[X1-4,Y1-4]];
+const BC=["#fff","#f5c400","#1f5fd1","#d93a2b","#7a3bb5","#f07d16","#1a8a4a","#7d1d1d","#111"];
+let balls=[],shots=0,aim=null,scratch=false,done=false;
+let best=null;try{best=+localStorage.getItem("bugil-pool-best15")||null}catch(e){}
+function rack(){
+  balls=[{n:0,x:250,y:H/2,vx:0,vy:0,in:false}];
+  const rows=[[1],[9,2],[10,8,3],[11,4,12,5],[13,6,14,7,15]],dx=R*2*0.87+0.6,sx=690;
+  rows.forEach((r,i)=>r.forEach((n,j)=>balls.push({n,x:sx+i*dx,y:H/2+(j-(r.length-1)/2)*(R*2+0.6),vx:0,vy:0,in:false})));
+  shots=0;scratch=false;done=false;hud("흰 공 근처에서 뒤로 드래그하세요.");
+}
+const moving=()=>balls.some(b=>!b.in&&(b.vx||b.vy));
+function hud(m){$("shots").textContent=shots;$("left").textContent=balls.filter(b=>b.n&&!b.in).length;$("best").textContent=best?best+"타":"–";if(m)$("msg").textContent=m}
+function step(){
+  const S=6;
+  for(let s=0;s<S;s++){
+    for(const b of balls){if(b.in)continue;b.x+=b.vx/S;b.y+=b.vy/S;
+      for(const p of P)if(Math.hypot(b.x-p[0],b.y-p[1])<PR){b.in=true;b.vx=b.vy=0;if(b.n===0)scratch=true;break}
+      if(b.in)continue;
+      if(b.x<X0+R){b.x=X0+R;b.vx=-b.vx*0.82}if(b.x>X1-R){b.x=X1-R;b.vx=-b.vx*0.82}
+      if(b.y<Y0+R){b.y=Y0+R;b.vy=-b.vy*0.82}if(b.y>Y1-R){b.y=Y1-R;b.vy=-b.vy*0.82}}
+    for(let i=0;i<balls.length;i++)for(let j=i+1;j<balls.length;j++){
+      const a=balls[i],c=balls[j];if(a.in||c.in)continue;
+      const dx=c.x-a.x,dy=c.y-a.y,d=Math.hypot(dx,dy);
+      if(d>0&&d<2*R){const nx=dx/d,ny=dy/d,o=(2*R-d)/2;a.x-=nx*o;a.y-=ny*o;c.x+=nx*o;c.y+=ny*o;
+        const p=(a.vx-c.vx)*nx+(a.vy-c.vy)*ny;if(p>0){a.vx-=p*nx;a.vy-=p*ny;c.vx+=p*nx;c.vy+=p*ny}}}
+  }
+  for(const b of balls){b.vx*=FR;b.vy*=FR;if(Math.hypot(b.vx,b.vy)<0.05)b.vx=b.vy=0}
+}
+function settle(){
+  const left=balls.filter(b=>b.n&&!b.in).length;
+  if(scratch){const c=balls[0];c.in=false;c.x=250;c.y=H/2;
+    while(balls.some(b=>b!==c&&!b.in&&Math.hypot(b.x-c.x,b.y-c.y)<2*R+1))c.y+=2*R+2;
+    scratch=false;hud("스크래치! 흰 공이 제자리로 돌아왔어요.");return}
+  if(!left&&!done){done=true;if(!best||shots<best){best=shots;try{localStorage.setItem("bugil-pool-best15",best)}catch(e){}}
+    hud(`클리어! ${shots}타 만에 모두 넣었습니다.`);return}
+  hud(`남은 공 ${left}개. 다음 샷!`);
+}
+function drawBall(b){
+  const gr=g.createRadialGradient(b.x-4,b.y-5,2,b.x,b.y,R);
+  if(b.n>8){g.fillStyle="#fbfaf4";circle(b.x,b.y,R);g.save();g.beginPath();g.arc(b.x,b.y,R,0,7);g.clip();g.fillStyle=BC[b.n-8];g.fillRect(b.x-R,b.y-R*0.55,R*2,R*1.1);g.restore()}
+  else{g.fillStyle=BC[b.n];circle(b.x,b.y,R)}
+  gr.addColorStop(0,"#ffffff90");gr.addColorStop(0.35,"#ffffff00");gr.addColorStop(1,"#00000055");g.fillStyle=gr;circle(b.x,b.y,R);
+  if(b.n){g.fillStyle="#fff";circle(b.x,b.y,5.6);g.fillStyle="#111";g.font="bold 8px sans-serif";g.textAlign="center";g.textBaseline="middle";g.fillText(b.n,b.x,b.y+0.5)}
+}
+function circle(x,y,r){g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+function draw(){
+  const f=g.createRadialGradient(W/2,H/2,60,W/2,H/2,560);f.addColorStop(0,"#16935e");f.addColorStop(1,"#0a5134");
+  g.fillStyle="#0b4a30";g.fillRect(0,0,W,H);g.fillStyle=f;g.fillRect(X0-14,Y0-14,X1-X0+28,Y1-Y0+28);
+  g.strokeStyle="#ffffff22";g.lineWidth=2;g.beginPath();g.moveTo(250,Y0);g.lineTo(250,Y1);g.stroke();
+  g.fillStyle="#ffffff40";circle(250,H/2,3);circle(690,H/2,3);
+  g.fillStyle="#e9d6a8";for(let i=1;i<8;i++){if(i===4)continue;circle(X0+(X1-X0)*i/8,Y0-26,3);circle(X0+(X1-X0)*i/8,Y1+26,3)}
+  for(let i=1;i<4;i++){circle(X0-26,Y0+(Y1-Y0)*i/4,3);circle(X1+26,Y0+(Y1-Y0)*i/4,3)}
+  for(const p of P){g.fillStyle="#050806";circle(p[0],p[1],PR);g.fillStyle="#00000080";circle(p[0],p[1]+3,PR-6)}
+  for(const b of balls)if(!b.in){g.fillStyle="#00000040";circle(b.x+3,b.y+4,R)}
+  for(const b of balls)if(!b.in)drawBall(b);
+  if(aim&&!moving()){const c=balls[0],dx=aim.sx-aim.x,dy=aim.sy-aim.y,L=Math.min(Math.hypot(dx,dy),220);
+    if(L>4){const ux=dx/Math.hypot(dx,dy),uy=dy/Math.hypot(dx,dy);
+      g.setLineDash([6,8]);g.strokeStyle="#ffffffb0";g.lineWidth=2;g.beginPath();g.moveTo(c.x,c.y);g.lineTo(c.x+ux*520,c.y+uy*520);g.stroke();g.setLineDash([]);
+      const back=R+8+L*0.5;g.strokeStyle="#c89a5c";g.lineWidth=7;g.lineCap="round";g.beginPath();g.moveTo(c.x-ux*back,c.y-uy*back);g.lineTo(c.x-ux*(back+360),c.y-uy*(back+360));g.stroke();
+      g.strokeStyle="#f4ecd8";g.lineWidth=7;g.beginPath();g.moveTo(c.x-ux*back,c.y-uy*back);g.lineTo(c.x-ux*(back+10),c.y-uy*(back+10));g.stroke();
+      g.fillStyle="#0008";g.fillRect(X0+10,Y1-22,160,12);g.fillStyle=L>170?"#d93a2b":"#f5c400";g.fillRect(X0+10,Y1-22,160*L/220,12)}}
+}
+let was=false;
+function loop(){step();const m=moving();if(was&&!m)settle();was=m;draw();requestAnimationFrame(loop)}
+function pt(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}}
+cv.addEventListener("pointerdown",e=>{if(moving()||done)return;const p=pt(e);aim={sx:p.x,sy:p.y,x:p.x,y:p.y};cv.setPointerCapture(e.pointerId)});
+cv.addEventListener("pointermove",e=>{if(!aim)return;const p=pt(e);aim.x=p.x;aim.y=p.y});
+cv.addEventListener("pointerup",()=>{if(!aim)return;const dx=aim.sx-aim.x,dy=aim.sy-aim.y,L=Math.hypot(dx,dy);
+  if(L>6&&!moving()){const k=Math.min(L,220)/220*26;balls[0].vx=dx/L*k;balls[0].vy=dy/L*k;shots++;hud("…")}aim=null});
+cv.addEventListener("pointercancel",()=>aim=null);
+$("reset").addEventListener("click",rack);
+rack();loop();
+
+/* ---------- 승률 기록 ---------- */
+let matches=[],w=0,armed=null,admin=false;
+const today=()=>{const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
+$("dt").value=today();
+const opts=M.map(m=>`<option>${m.n}</option>`).join("");$("p1").innerHTML=opts;$("p2").innerHTML=opts;$("p2").selectedIndex=1;
+function wlabels(){$("w1").textContent=$("p1").value+" 승";$("w2").textContent=$("p2").value+" 승"}
+function setW(v){w=v;$("w1").setAttribute("aria-pressed",v===1);$("w2").setAttribute("aria-pressed",v===2)}
+$("p1").onchange=$("p2").onchange=wlabels;$("w1").onclick=()=>setW(1);$("w2").onclick=()=>setW(2);wlabels();
+$("mem").innerHTML=M.map(m=>`<div class="mcard">${ballHTML(m.n)}<div><h3>${m.n}</h3><p id="ms-${m.k}">아직 경기 없음</p></div></div>`).join("");
+
+function render(){
+  const valid=matches.filter(m=>M.some(x=>x.n===m.p1)&&M.some(x=>x.n===m.p2)&&(m.w===m.p1||m.w===m.p2));
+  const st=M.map(m=>{const g=valid.filter(x=>x.p1===m.n||x.p2===m.n),W=g.filter(x=>x.w===m.n).length;return{n:m.n,k:m.k,W,L:g.length-W,G:g.length,r:g.length?W/g.length:0}});
+  st.sort((a,b)=>b.r-a.r||b.W-a.W||a.k-b.k);
+  $("rank").innerHTML=st.map(s=>`<div class="row">${ballHTML(s.n)}<div><span class="nm">${esc(s.n)}</span> <span class="meta">${s.W}승 ${s.L}패 · ${s.G}경기</span><div class="bar"><i style="width:${(s.r*100).toFixed(1)}%"></i></div></div><div class="pct">${s.G?Math.round(s.r*100)+"%":"–"}</div></div>`).join("");
+  st.forEach(s=>{$("ms-"+s.k).textContent=s.G?`${s.W}승 ${s.L}패 · 승률 ${Math.round(s.r*100)}%`:"아직 경기 없음"});
+  $("h2h").innerHTML=`<thead><tr><th></th>${M.map(m=>`<th>${m.n}</th>`).join("")}</tr></thead><tbody>`+M.map(a=>`<tr><th>${a.n}</th>${M.map(b=>{if(a.n===b.n)return`<td class="self">—</td>`;
+    const g=valid.filter(x=>(x.p1===a.n&&x.p2===b.n)||(x.p1===b.n&&x.p2===a.n)),v=g.filter(x=>x.w===a.n).length;return`<td>${g.length?v+"–"+(g.length-v):"·"}</td>`}).join("")}</tr>`).join("")+"</tbody>";
+  const rec=[...valid].sort((a,b)=>(b.d||"").localeCompare(a.d||"")||(b.t||0)-(a.t||0)).slice(0,15);
+  $("log").innerHTML=rec.length?rec.map(m=>{const l=m.w===m.p1?m.p2:m.p1;return`<li><span class="d">${esc((m.d||"").slice(5).replace("-","/"))}</span><span class="r"><b>${esc(m.w)}</b> 승 · ${esc(l)} 패</span>${admin?`<button data-id="${esc(m.id)}"${armed===m.id?' class="sure"':""}>${armed===m.id?"정말 삭제":"삭제"}</button>`:""}</li>`}).join(""):`<li class="empty">아직 기록이 없어요. 첫 경기를 남겨 보세요.</li>`;
+}
+$("log").addEventListener("click",async e=>{const b=e.target.closest("button[data-id]");if(!b)return;const id=b.dataset.id;
+  if(armed!==id){armed=id;render();return}armed=null;
+  try{await deleteDoc(doc(fs,"matches",id))}catch(err){$("status").textContent="삭제 권한이 없어요."}});
+$("f").addEventListener("submit",async e=>{e.preventDefault();const p1=$("p1").value,p2=$("p2").value;
+  if(p1===p2){$("err").textContent="서로 다른 두 선수를 골라 주세요.";return}
+  if(!w){$("err").textContent="승자를 선택해 주세요.";return}
+  $("err").textContent="";const m={p1,p2,w:w===1?p1:p2,d:$("dt").value||today(),t:Date.now()};setW(0);
+  try{await addDoc(collection(fs,"matches"),m)}catch(err){$("err").textContent="저장하지 못했어요. 잠시 후 다시 시도해 주세요."}});
+render();
+onSnapshot(collection(fs,"matches"),snap=>{matches=snap.docs.map(d=>({...d.data(),id:d.id}));render();
+  $("status").textContent=`${matches.length}경기 기록 · 실시간 공유`},()=>{$("status").textContent="기록을 불러오지 못했어요. Firebase 설정을 확인해 주세요."});
+const au=getAuth(app);
+$("adm").onclick=()=>admin?signOut(au):signInWithPopup(au,new GoogleAuthProvider()).catch(()=>{});
+onAuthStateChanged(au,u=>{admin=!!u&&u.uid===ADMIN_UID;$("adm").textContent=u?"로그아웃":"관리자 로그인";
+  $("uid").textContent=u&&!admin?"내 UID: "+u.uid+" (firestore.rules와 index.html의 ADMIN_UID에 넣으세요)":admin?"관리자 모드: 모든 기록 삭제 가능":"";render()});
+}
+</script>
+</body>
+</html>
