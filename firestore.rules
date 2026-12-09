@@ -1,24 +1,59 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /matches/{id} {
-      function players() { return ['중훈', '지훈', '승우', '서우']; }
-      function isAdmin() { return request.auth != null && request.auth.uid == 'tWxRHN6i3CYifBHI74K3qIWO8Hn1'; }
+    function players() { return ['중훈', '지훈', '승우', '서우']; }
+    function signedIn() { return request.auth != null; }
+    function isSuper() { return signedIn() && request.auth.uid == 'tWxRHN6i3CYifBHI74K3qIWO8Hn1'; }
+    function mySeat() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.seat; }
+    function isMember() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
 
-      // 누구나 읽기
+    // 멤버 자리: 이름당 1자리, 계정당 1자리 (최대 4명)
+    match /seats/{name} {
       allow read: if true;
+      allow create: if signedIn() && name in players()
+        && request.resource.data.keys().hasOnly(['uid', 'at'])
+        && request.resource.data.uid == request.auth.uid
+        && !exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.seat == name;
+      allow delete: if isSuper();
+    }
+    match /users/{uid} {
+      allow read: if true;
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['seat'])
+        && request.resource.data.seat in players()
+        && !exists(/databases/$(database)/documents/seats/$(request.resource.data.seat))
+        && getAfter(/databases/$(database)/documents/seats/$(request.resource.data.seat)).data.uid == uid;
+      allow delete: if isSuper();
+    }
 
-      // 누구나 입력 (형식이 맞는 경기 기록만)
-      allow create: if request.resource.data.keys().hasOnly(['p1', 'p2', 'w', 'd', 't'])
+    // 경기 기록: 누구나 읽기, 멤버만 입력·삭제
+    match /matches/{id} {
+      allow read: if true;
+      allow create: if isMember()
+        && request.resource.data.keys().hasOnly(['p1', 'p2', 'w', 'd', 't', 'by'])
         && request.resource.data.p1 in players()
         && request.resource.data.p2 in players()
         && request.resource.data.p1 != request.resource.data.p2
         && (request.resource.data.w == request.resource.data.p1 || request.resource.data.w == request.resource.data.p2)
         && request.resource.data.d is string && request.resource.data.d.size() == 10
-        && request.resource.data.t is int;
+        && request.resource.data.t is int
+        && request.resource.data.by == mySeat();
+      allow delete: if isMember() || isSuper();
+    }
 
-      // 수정·삭제는 관리자만
-      allow update, delete: if isAdmin();
+    // 명예의 전당: 누구나 읽기, 멤버만 올리기·삭제
+    match /fame/{id} {
+      allow read: if true;
+      allow create: if isMember()
+        && request.resource.data.keys().hasOnly(['t', 'who', 'd', 'dt', 'by', 'at'])
+        && request.resource.data.t is string && request.resource.data.t.size() > 0 && request.resource.data.t.size() <= 30
+        && request.resource.data.d is string && request.resource.data.d.size() > 0 && request.resource.data.d.size() <= 200
+        && request.resource.data.who in players()
+        && request.resource.data.dt is string && request.resource.data.dt.size() == 10
+        && request.resource.data.at is int
+        && request.resource.data.by == mySeat();
+      allow delete: if isMember() || isSuper();
     }
   }
 }
